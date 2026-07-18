@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Article Generator</title>
+<style>
+  :root {
+    --bg1: #0f172a; --bg2: #1e1b4b;
+    --card: rgba(30, 30, 46, 0.75);
+    --border: rgba(255, 255, 255, 0.08);
+    --accent: #ef4444; --accent2: #f97316;
+    --text: #e5e7eb; --muted: #9ca3af;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    color: var(--text);
+    background: linear-gradient(135deg, var(--bg1), var(--bg2), #312e81);
+    background-size: 300% 300%;
+    animation: gradientShift 18s ease infinite;
+    display: flex; justify-content: center; align-items: flex-start; padding: 48px 16px;
+  }
+  @keyframes gradientShift { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+  .wrap { width: 100%; max-width: 720px; }
+  .header { text-align: center; margin-bottom: 28px; }
+  .header h1 {
+    font-size: 2rem; font-weight: 800; letter-spacing: -0.5px;
+    background: linear-gradient(90deg, #fff, #c7d2fe);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .header p { color: var(--muted); margin-top: 8px; font-size: 0.95rem; }
+  .card {
+    background: var(--card); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 18px; padding: 32px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.4); animation: rise 0.6s ease both;
+  }
+  @keyframes rise { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+  label { display: block; font-weight: 600; margin-bottom: 10px; font-size: 0.95rem; }
+  label .req { color: var(--accent); }
+  .input-row { position: relative; margin-bottom: 22px; }
+  input[type="text"] {
+    width: 100%; padding: 14px 16px; background: rgba(15,23,42,0.6);
+    border: 1px solid #3b3b52; border-radius: 12px; color: var(--text); font-size: 15px;
+    transition: border-color .25s, box-shadow .25s, background .25s;
+  }
+  input[type="text"]::placeholder { color: #6b7280; }
+  input[type="text"]:focus {
+    outline: none; border-color: var(--accent); background: rgba(15,23,42,0.9);
+    box-shadow: 0 0 0 4px rgba(239,68,68,0.15);
+  }
+  button.generate {
+    width: 100%; padding: 15px; background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 700;
+    letter-spacing: .3px; cursor: pointer; position: relative; overflow: hidden;
+    transition: transform .15s, box-shadow .25s, opacity .2s; box-shadow: 0 8px 20px rgba(239,68,68,0.35);
+  }
+  button.generate:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(239,68,68,0.45); }
+  button.generate:active { transform: translateY(0); }
+  button.generate:disabled { opacity: .65; cursor: not-allowed; transform: none; }
+  .spinner {
+    width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,0.4); border-top-color: #fff;
+    border-radius: 50%; display: inline-block; vertical-align: -3px; margin-right: 8px; animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .attr { text-align: center; margin-top: 18px; font-size: 13px; color: var(--muted); }
+  .result {
+    margin-top: 26px; background: var(--card); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 18px; padding: 30px; box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+    opacity: 0; transform: translateY(14px); max-height: 0; overflow: hidden;
+    transition: opacity .5s ease, transform .5s ease, max-height .6s ease, padding .4s ease;
+  }
+  .result.show { opacity: 1; transform: translateY(0); max-height: 4000px; }
+  .result-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 18px;
+  }
+  .result-head h2 { font-size: 1.35rem; font-weight: 700; }
+  .badge {
+    font-size: 12px; color: #c7d2fe; background: rgba(99,102,241,0.18);
+    border: 1px solid rgba(99,102,241,0.35); padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+  }
+  .article-text { line-height: 1.8; font-size: 15.5px; white-space: pre-wrap; color: #d1d5db; }
+  .copy-btn {
+    margin-top: 20px; padding: 9px 16px; background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+    color: var(--text); border-radius: 10px; font-size: 13.5px; font-weight: 600; cursor: pointer;
+    transition: background .2s, border-color .2s;
+  }
+  .copy-btn:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.2); }
+  .error-box { color: #fca5a5; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <h1>AI Article Generator</h1>
+      <p>Enter any topic and get a well-structured ~500-word article in seconds.</p>
+    </div>
+    <div class="card">
+      <label for="topic">Article Topic <span class="req">*</span></label>
+      <div class="input-row">
+        <input type="text" id="topic" placeholder="e.g. Benefits of Artificial Intelligence" autocomplete="off" />
+      </div>
+      <button class="generate" id="generate">Generate Article</button>
+    </div>
+    <div class="attr">Powered by n8n &amp; Google Gemini</div>
+    <div class="result" id="result">
+      <div class="result-head">
+        <h2 id="resultTitle"></h2>
+        <span class="badge" id="wordCount"></span>
+      </div>
+      <div class="article-text" id="articleText"></div>
+      <button class="copy-btn" id="copyBtn">Copy article</button>
+    </div>
+  </div>
+<script>
+  const WEBHOOK_URL = "https://vivekkesari.app.n8n.cloud/webhook/article-generator";
+  const btn = document.getElementById("generate");
+  const topicInput = document.getElementById("topic");
+  const resultEl = document.getElementById("result");
+  const resultTitle = document.getElementById("resultTitle");
+  const wordCount = document.getElementById("wordCount");
+  const articleText = document.getElementById("articleText");
+  const copyBtn = document.getElementById("copyBtn");
+  async function generate() {
+    const topic = topicInput.value.trim();
+    if (!topic) { topicInput.focus(); return; }
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Generating…';
+    resultEl.classList.remove("show");
+    try {
+      const res = await fetch(WEBHOOK_URL, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic })
+      });
+      if (!res.ok) throw new Error("Request failed (" + res.status + ")");
+      const data = await res.json();
+      const article = data.article || "No article returned.";
+      const words = article.trim().split(/\s+/).filter(Boolean).length;
+      resultTitle.textContent = data.topic || topic;
+      wordCount.textContent = words + " words";
+      articleText.textContent = article;
+      articleText.classList.remove("error-box");
+      copyBtn.style.display = "inline-block";
+      resultEl.classList.add("show");
+      resultEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (err) {
+      resultTitle.textContent = "Something went wrong";
+      wordCount.textContent = "";
+      articleText.textContent = err.message + " — make sure the workflow is published and try again.";
+      articleText.classList.add("error-box");
+      copyBtn.style.display = "none";
+      resultEl.classList.add("show");
+    } finally { btn.disabled = false; btn.textContent = "Generate Article"; }
+  }
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(articleText.textContent);
+      copyBtn.textContent = "Copied!"; setTimeout(() => (copyBtn.textContent = "Copy article"), 1600);
+    } catch { copyBtn.textContent = "Copy failed"; }
+  });
+  btn.addEventListener("click", generate);
+  topicInput.addEventListener("keydown", e => { if (e.key === "Enter") generate(); });
+</script>
+</body>
+</html>
